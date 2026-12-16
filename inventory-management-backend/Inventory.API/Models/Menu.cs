@@ -1,8 +1,10 @@
 namespace Inventory.API.Models;
 
-public class Menu
+public class Menu : ITenantEntity
 {
     public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
 
     public string ImageKey { get; set; } = string.Empty;
 

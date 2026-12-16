@@ -2,25 +2,29 @@ import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import type { RootState } from "../store";
 
+export type Role = "Owner" | "Admin" | "Staff";
+
 interface AuthState {
   username: string | null;
-  isAdmin: boolean;
+  role: Role | null;
   isAuthenticated: boolean;
 }
 
 interface LoginPayload {
   username: string;
-  isAdmin: boolean;
+  role: Role;
 }
 
+const isRole = (v: string | null): v is Role =>
+  v === "Owner" || v === "Admin" || v === "Staff";
 
 const storedToken = localStorage.getItem("token");
 const storedUsername = localStorage.getItem("username");
-const storedIsAdmin = localStorage.getItem("isAdmin");
+const storedRole = localStorage.getItem("role");
 
 const initialState: AuthState = {
   username: storedToken ? storedUsername : null,
-  isAdmin: Boolean(storedToken) && storedIsAdmin === "true",
+  role: storedToken && isRole(storedRole) ? storedRole : null,
   isAuthenticated: Boolean(storedToken),
 };
 
@@ -31,13 +35,13 @@ const AuthSlice = createSlice({
   reducers: {
     LoginUser: (state, action: PayloadAction<LoginPayload>) => {
       state.username = action.payload.username;
-      state.isAdmin = action.payload.isAdmin;
+      state.role = action.payload.role;
       state.isAuthenticated = true;
     },
 
     LogoutUser: (state) => {
       state.username = null;
-      state.isAdmin = false;
+      state.role = null;
       state.isAuthenticated = false;
     },
   },
@@ -49,7 +53,10 @@ export const selectUsername = (state: RootState) =>
   state.AuthSliceName.username;
 
 export const selectRole = (state: RootState) =>
-  state.AuthSliceName.isAdmin;
+  state.AuthSliceName.role;
+
+export const selectCanManage = (state: RootState) =>
+  state.AuthSliceName.role === "Owner" || state.AuthSliceName.role === "Admin";
 
 export const selectIsAuthenticated = (state: RootState) =>
   state.AuthSliceName.isAuthenticated;

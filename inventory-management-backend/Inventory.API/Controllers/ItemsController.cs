@@ -3,18 +3,28 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Inventory.API.Data;
 using Inventory.API.Models;
+using Inventory.API.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.API.Controllers;
 
 [ApiController]
 [Route("api/items")]
+[Authorize(Policy = "TenantUser")]
 public class ItemsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly ITenantProvider _tenant;
+    private readonly ISubscriptionAccessService _subscriptions;
 
-    public ItemsController(ApplicationDbContext context)
+    public ItemsController(
+        ApplicationDbContext context,
+        ITenantProvider tenant,
+        ISubscriptionAccessService subscriptions)
     {
         _context = context;
+        _tenant = tenant;
+        _subscriptions = subscriptions;
     }
 
     // --------------------------------------------------
@@ -25,6 +35,8 @@ public class ItemsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetItems()
     {
+        var today = DateTime.UtcNow.Date;
+
         var items = await (
             from item in _context.Items.AsNoTracking()
             join supplier in _context.Suppliers.AsNoTracking()
@@ -38,7 +50,15 @@ public class ItemsController : ControllerBase
                 SupplierName = supplier.Name,
                 item.Unit,
                 item.Threshold,
-                item.IsPerishable
+                item.IsPerishable,
+                CurrentStock = _context.Batches
+                    .Where(b =>
+                        b.ItemId == item.Id &&
+                        !b.IsDeleted &&
+                        !b.IsUsed &&
+                        b.CurrentQuantity > 0 &&
+                        (b.ExpiryDate == null || b.ExpiryDate >= today))
+                    .Sum(b => (decimal?)b.CurrentQuantity) ?? 0
             }
         ).ToListAsync();
 
@@ -88,10 +108,22 @@ public class ItemsController : ControllerBase
     // Create a new item
     // --------------------------------------------------
 
+    [Authorize(Policy = "TenantManager")]
     [HttpPost]
     public async Task<IActionResult> CreateItem(
         [FromBody] ItemRequest request)
     {
+        var plan = await _subscriptions.GetAsync(_tenant.TenantId);
+        var itemCount = await _context.Items.CountAsync(i => !i.IsDeleted);
+
+        if (itemCount >= plan.MaxItems)
+        {
+            return Conflict(new
+            {
+                Message = $"Your plan allows up to {plan.MaxItems} items. Upgrade to add more."
+            });
+        }
+
         var supplierExists = await _context.Suppliers
             .AnyAsync(s =>
                 s.Id == request.SupplierId &&
@@ -142,6 +174,7 @@ public class ItemsController : ControllerBase
     // Update an existing item
     // --------------------------------------------------
 
+    [Authorize(Policy = "TenantManager")]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateItem(
         Guid id,
@@ -205,6 +238,7 @@ public class ItemsController : ControllerBase
     // Remove item references from menus
     // --------------------------------------------------
 
+    [Authorize(Policy = "TenantManager")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteItem(Guid id)
     {

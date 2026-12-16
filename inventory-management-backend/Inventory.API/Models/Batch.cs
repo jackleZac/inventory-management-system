@@ -1,8 +1,10 @@
 namespace Inventory.API.Models;
 
-public class Batch
+public class Batch : ITenantEntity
 {
     public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
 
     public Guid ItemId { get; set; }
 

@@ -35,6 +35,7 @@ inventory-management-system/
 └── inventory-management-backend/
     ├── docker-compose.yml
     ├── .env
+    |── stripe-listen.sh
     └── Inventory.API/
         ├── Controllers/
         ├── Data/
@@ -194,6 +195,29 @@ dotnet user-secrets list
 
 This displays the configured secret names and their values, including the database connection string and JWT signing key.
 
+### Configure MailKit (for testing purposes)
+The backend uses MailKit to send invite links and password reset intstruction by email.
+
+Run the Mailkit in Docker
+```bash
+docker compose up -d mailpit
+```
+
+Navigate to the ASP.NET Core project directory:
+```bash
+cd inventory-management-backend/Inventory.API
+```
+
+Configure the port and emails
+```bash
+dotnet user-secrets set "App:InventoryUrl" "http://localhost:5173"
+dotnet user-secrets set "Email:Host" "localhost"
+dotnet user-secrets set "Email:Port" "1025"
+dotnet user-secrets set "Email:FromAddress" "no-reply@example.com"
+dotnet user-secrets set "Email:FromName" "Stockwise"
+```
+Open http://localhost:8025/ to view Mailpit local inbox
+
 ### Configure the Database Connection
 
 The database connection string is stored using .NET User Secrets to avoid exposing database credentials in source control.
@@ -220,6 +244,120 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")
     ));
 ```
+
+### Configure Stripe (Test Mode)
+
+Paid plans use Stripe Checkout with a free trial. The card is collected up front and is not charged until the trial ends. Free plans skip Stripe entirely. Use **test mode** only; no real money is ever charged.
+
+**Important:** The backend refuses to start without a Stripe secret key, and `dotnet ef` runs the same startup code. Complete the secrets step below before applying migrations or running the API.
+
+#### Prerequisites
+
+- A [Stripe account](https://dashboard.stripe.com/register) with test mode (or a sandbox) enabled
+- The [Stripe CLI](https://docs.stripe.com/stripe-cli) installed and logged in (`stripe login`)
+
+#### 1. Get the API key
+
+In the Stripe Dashboard (test mode), open **Developers → API keys** and copy the **secret key** (`sk_test_...`).
+
+#### 2. Create a price for each paid plan
+
+In the Dashboard, go to **Product catalog → Add product**, add a **recurring, monthly** price, and copy the price ID (`price_...`). Or use the CLI:
+
+```bash
+stripe prices create --unit-amount=2900 --currency=usd \
+  -d "recurring[interval]=month" -d "product_data[name]=Pro"
+```
+
+Stripe prices cannot be edited. If you change a plan's price, create a new Stripe price and update the plan's price ID.
+
+#### 3. Save a Customer Portal configuration
+
+Open **Settings → Billing → Customer portal** in the Dashboard (test mode) and save the default configuration. The "Manage billing" button in the inventory app needs it.
+
+#### 4. Forward webhooks to the backend
+
+Stripe confirms payments and subscription changes by calling the backend's webhook. In development, the Stripe CLI forwards those events to your machine. Keep this running in its own terminal while testing:
+
+**Run this in its own terminal whenever you test paid signups, subscription changes or the billing portal.** Keep it open while you test:
+
+```bash
+./stripe-listen.sh
+```
+
+Or run the command directly (replace `5151` with the port your backend uses):
+
+```bash
+stripe listen \
+  --events checkout.session.completed,checkout.session.expired,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted \
+  --forward-to http://localhost:5151/api/webhooks/stripe
+```
+
+Replace `5151` with the port your backend uses. The CLI prints a signing secret (`whsec_...`). Copy it for the next step.
+
+#### 5. Store the secrets
+
+From the `Inventory.API` directory:
+
+```bash
+dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."
+dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."
+dotnet user-secrets set "App:PublicUrl" "http://localhost:3000"
+dotnet user-secrets set "App:InventoryUrl" "http://localhost:5173"
+```
+
+| Secret | Purpose |
+|---|---|
+| `Stripe:SecretKey` | Lets the backend create Checkout and billing portal sessions |
+| `Stripe:WebhookSecret` | Verifies that webhook calls really come from Stripe |
+| `App:PublicUrl` | Public Next.js site, used for the Checkout success and cancel redirects |
+| `App:InventoryUrl` | Inventory app, used for the billing portal return link and email links |
+| `Billing:TrialDays` (optional) | Trial length in days for paid plans. Defaults to `14` |
+
+#### 6. Link each paid plan to its Stripe price
+
+After the migrations are applied and the API is running, open the platform dashboard, go to **Plans**, edit the plan, and paste the price ID into **Stripe price ID**. Or set it with SQL:
+
+```sql
+UPDATE "Plans" SET "StripePriceId" = 'price_...' WHERE "Code" = 'pro';
+```
+
+A paid plan with no price ID is hidden from the public pricing page and cannot be purchased. Free plans (price `0`) need no price ID.
+
+#### Testing a payment
+
+Sign up for a paid plan on the pricing page and use Stripe's test card:
+
+| Field | Value |
+|---|---|
+| Card number | `4242 4242 4242 4242` |
+| Expiry | Any future date |
+| CVC | Any 3 digits |
+
+The `stripe listen` terminal should show events being forwarded with `200` responses, and the new tenant becomes Active with a Trialing subscription. Stripe also provides [other test cards](https://docs.stripe.com/testing) for declined payments and other cases.
+
+#### Webhook events handled
+
+| Event | What the backend does |
+|---|---|
+| `checkout.session.completed` | Activates the tenant after checkout |
+| `checkout.session.expired` | Deletes the tenant if checkout was abandoned and never paid |
+| `customer.subscription.created` / `updated` / `deleted` | Keeps subscription status, trial end, billing period and plan in sync |
+
+When you deploy, create a webhook endpoint in the Stripe Dashboard, subscribe it to these events, and use that endpoint's own signing secret instead of the CLI one.
+
+#### Troubleshooting
+
+| Problem | Likely cause |
+|---|---|
+| `Stripe secret key is not configured` on startup | `Stripe:SecretKey` is missing. Run `dotnet user-secrets list` |
+| Webhook calls return `400` | `Stripe:WebhookSecret` doesn't match the secret printed by `stripe listen`. Update it and restart the backend |
+| Signup stays on "Pending payment" after paying | `stripe listen` isn't running, or the forwarding port is wrong |
+| "This plan is not available" at signup | The plan has no Stripe price ID |
+| "Manage billing" fails with a 502 | The Customer Portal configuration was not saved (step 3) |
+| `must specify events to forward` | Newer CLI versions require `--events ...` (or `--all-snapshot`) |
+| Paid signup stays on "Setting things up", and login says payment is incomplete | `stripe listen` wasn't running during the payment. Delete the pending tenant and sign up again |
+| No events appear in the `stripe listen` terminal | The CLI is logged into a different Stripe account or sandbox than the one your secret key belongs to. Run `stripe login` again |
 
 ### Apply Database Migrations
 
@@ -280,6 +418,18 @@ Vite will display the local development URL in the terminal. Open that URL in yo
 
 ---
 
+## Running the whole system in development
+
+| Terminal | Directory | Command | Needed for |
+|---|---|---|---|
+| 1 | `inventory-management-backend` | `docker compose up -d` | Database and test inbox |
+| 2 | `inventory-management-backend/Inventory.API` | `dotnet run` | API |
+| 3 | `inventory-management-frontend` | `npm run dev` | Inventory app (`http://localhost:5173`) |
+| 4 | `platform-dashboard` | `npm run dev` | Marketing site and platform admin (`http://localhost:3000`) |
+| 5 | `inventory-management-backend` | `./stripe-listen.sh` | Only when testing payments |
+
+---
+
 # Useful Development Commands
 
 ### Backend
@@ -317,5 +467,20 @@ The following configuration files should not be committed to Git:
 | `inventory-management-backend/.env` | PostgreSQL container credentials |
 | .NET User Secrets | Backend database connection string |
 | `inventory-management-frontend/.env` | Frontend API base URL |
+| .NET User Secrets (Stripe keys) | Stripe secret key and webhook signing secret |
 
 Ensure these files are included in the appropriate `.gitignore` files.
+
+## User Interfaces
+### Inventory Management System
+<img src="images/dashboard.jpeg" alt="Inventory Dashboard" width="800">
+<img src="images/ingredients.jpeg" alt="Ingredients List" width="800">
+<img src="images/batches.jpeg" alt="Batches List" width="800">
+<img src="images/suppliers.jpeg" alt="Suppliers List" width="800">
+<img src="images/users.jpeg" alt="Team" width="800">
+<img src="images/account.jpeg" alt="Account" width="800">
+
+### SaaS Dashboard Platform
+<img src="images/dashboard-landing-page.jpeg" alt="Marketing page" width="800">
+<img src="images/dashboard-pricing-page.jpeg" alt="Pricing page" width="800">
+<img src="images/dashboard-admin.png" alt="For SaaS business owner" width="800">

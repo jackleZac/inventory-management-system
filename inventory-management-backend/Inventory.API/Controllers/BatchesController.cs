@@ -2,12 +2,14 @@ using Inventory.API.Data;
 using Inventory.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using System.ComponentModel.DataAnnotations;
 
 namespace Inventory.API.Controllers
 {
     [ApiController]
     [Route("api/batches")]
+    [Authorize(Policy = "TenantUser")]
     public class BatchesController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
@@ -169,6 +171,7 @@ namespace Inventory.API.Controllers
         }
 
         // DELETE: api/batches/{id}
+        [Authorize(Policy = "TenantManager")]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> DeleteBatch(Guid id)
         {

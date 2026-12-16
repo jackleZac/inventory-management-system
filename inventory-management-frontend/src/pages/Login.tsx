@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -9,6 +8,9 @@ import {
   selectIsAuthenticated,
 } from "../redux/auth/AuthSlice";
 import { loginUser } from "../services/authService";
+
+// Public site (Next.js) where new businesses sign up.
+const MARKETING_URL = import.meta.env.VITE_MARKETING_URL ?? "http://localhost:3000";
 
 function Login() {
   const dispatch = useDispatch<AppDispatch>();
@@ -39,12 +41,13 @@ function Login() {
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("username", data.username);
-      localStorage.setItem("isAdmin", String(data.isAdmin));
+      localStorage.setItem("role", data.role);
+      localStorage.removeItem("isAdmin");
 
       dispatch(
         LoginUser({
           username: data.username,
-          isAdmin: data.isAdmin,
+          role: data.role,
         })
       );
 
@@ -100,6 +103,15 @@ function Login() {
               autoComplete="current-password"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+
+            <div className="mt-2 text-right">
+              <Link
+                to="/forgot-password"
+                className="text-sm text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </div>
 
           {error && (
@@ -116,13 +128,13 @@ function Login() {
         </form>
 
         <p className="text-sm text-gray-600 text-center mt-6">
-          Don't have an account?{" "}
-          <Link
-            to="/register"
+          New here?{" "}
+          <a
+            href={`${MARKETING_URL}/pricing`}
             className="text-blue-600 hover:underline font-medium"
           >
-            Register
-          </Link>
+            Start a free trial
+          </a>
         </p>
       </div>
     </div>

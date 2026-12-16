@@ -1,11 +1,13 @@
 using Inventory.API.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.API.Controllers
 {
     [ApiController]
     [Route("api/inventory")]
+    [Authorize(Policy = "TenantUser")]
     public class InventoryController : ControllerBase
     {
         private readonly ApplicationDbContext _context;

@@ -1,8 +1,10 @@
 namespace Inventory.API.Models;
 
-public class Supplier
+public class Supplier : ITenantEntity
 {
     public Guid Id { get; set; }
+    
+    public Guid TenantId { get; set; }
 
     public string Name { get; set; } = string.Empty;
 

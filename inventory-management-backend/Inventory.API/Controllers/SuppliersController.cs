@@ -1,13 +1,14 @@
-
 using Inventory.API.Data;
 using Inventory.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.API.Controllers
 {
     [ApiController]
     [Route("api/suppliers")]
+    [Authorize(Policy = "TenantUser")]
     public class SuppliersController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
@@ -42,6 +43,7 @@ namespace Inventory.API.Controllers
         }
 
         // POST: api/suppliers
+        [Authorize(Policy = "TenantManager")]
         [HttpPost]
         public async Task<IActionResult> CreateSupplier(
             [FromBody] SupplierRequest request)
@@ -88,6 +90,7 @@ namespace Inventory.API.Controllers
         }
 
         // PUT: api/suppliers/{id}
+        [Authorize(Policy = "TenantManager")]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> UpdateSupplier(
             Guid id,
@@ -118,6 +121,7 @@ namespace Inventory.API.Controllers
         }
 
         // DELETE: api/suppliers/{id}
+        [Authorize(Policy = "TenantManager")]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> DeleteSupplier(Guid id)
         {

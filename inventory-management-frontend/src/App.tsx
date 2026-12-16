@@ -11,19 +11,21 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import Login from "./pages/Login";
-import Register from "./pages/Register";
 
-import Orders from "./pages/Orders";
-import Inventory from "./pages/Inventory";
-import Items from "./pages/Items";
-import CreateItem from "./pages/CreateItem";
-import EditItem from "./pages/EditItem";
-import Batches from "./pages/Batches";
-import CreateBatch from "./pages/CreateBatch";
-import EditBatch from "./pages/EditBatch";
-import Suppliers from "./pages/Supplier";
-import CreateSupplier from "./pages/CreateSupplier";
-import EditSupplier from "./pages/EditSupplier";
+import Dashboard from "./pages/Dashboard";
+import Items from "./pages/Item/Items";
+import CreateItem from "./pages/Item/CreateItem";
+import EditItem from "./pages/Item/EditItem";
+import Batches from "./pages/Batch/Batches";
+import CreateBatch from "./pages/Batch/CreateBatch";
+import EditBatch from "./pages/Batch/EditBatch";
+import Suppliers from "./pages/Supplier/Supplier";
+import CreateSupplier from "./pages/Supplier/CreateSupplier";
+import EditSupplier from "./pages/Supplier/EditSupplier";
+import Team from "./pages/Team";
+import ForgotPassword from "./pages/ForgotPassword";
+import SetPassword from "./pages/SetPassword";
+import Account from "./pages/Account";
 
 function App() {
   return (
@@ -31,26 +33,34 @@ function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<SetPassword mode="reset" />} />
+        <Route path="/accept-invite" element={<SetPassword mode="invite" />} />
 
-        {/* Protected routes */}
+        {/* Protected routes (any logged-in user) */}
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
-            <Route path="/" element={<Orders />} />
-
-            <Route path="/inventory" element={<Inventory />} />
-
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/inventory" element={<Navigate to="/" replace />} />
+            
             <Route path="/items" element={<Items />} />
-            <Route path="/items/create" element={<CreateItem />} />
-            <Route path="/items/edit/:id" element={<EditItem />} />
-
             <Route path="/batches" element={<Batches />} />
             <Route path="/batches/create" element={<CreateBatch />} />
             <Route path="/batches/edit/:id" element={<EditBatch />} />
-
             <Route path="/suppliers" element={<Suppliers />} />
-            <Route path="/suppliers/create" element={<CreateSupplier />} />
-            <Route path="/suppliers/edit/:id" element={<EditSupplier />} />
+
+            <Route path="/account" element={<Account />} />
+
+            {/* Owner and Admin only */}
+            <Route element={<ProtectedRoute allow={["Owner", "Admin"]} />}>
+              <Route path="/items/create" element={<CreateItem />} />
+              <Route path="/items/edit/:id" element={<EditItem />} />
+
+              <Route path="/suppliers/create" element={<CreateSupplier />} />
+              <Route path="/suppliers/edit/:id" element={<EditSupplier />} />
+
+              <Route path="/team" element={<Team />} />
+            </Route>
           </Route>
         </Route>
 

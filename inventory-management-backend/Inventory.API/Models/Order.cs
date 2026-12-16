@@ -1,8 +1,10 @@
 namespace Inventory.API.Models;
 
-public class Order
+public class Order : ITenantEntity
 {
     public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
 
     public string CustomerName { get; set; } = string.Empty;
 

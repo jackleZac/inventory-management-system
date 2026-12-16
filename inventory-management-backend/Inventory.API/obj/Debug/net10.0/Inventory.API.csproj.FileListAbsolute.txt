@@ -133,3 +133,8 @@
 /projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 /projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/Microsoft.IdentityModel.Tokens.dll
 /projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/System.IdentityModel.Tokens.Jwt.dll
+/projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/MailKit.dll
+/projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/MimeKit.Core.dll
+/projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/Stripe.net.dll
+/projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/System.Configuration.ConfigurationManager.dll
+/projects/inventory-management-system/inventory-management-backend/Inventory.API/bin/Debug/net10.0/System.Security.Cryptography.ProtectedData.dll
