@@ -65,7 +65,7 @@ If using WSL with Docker Desktop, enable WSL Integration for your Linux distribu
 ## 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/jackleZac/inventory-management-system.git
 cd inventory-management-system
 ```
 
